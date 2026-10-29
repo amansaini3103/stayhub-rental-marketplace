@@ -19,4 +19,15 @@ userController.login)
 
 
 router.get("/logout",userController.logout)
+
+// Forgot password routes
+router.route("/forgot-password")
+    .get(userController.renderForgotPasswordForm)
+    .post(wrapAsync(userController.forgotPassword))
+
+// Reset password routes (token comes from email link)
+router.route("/reset-password/:token")
+    .get(wrapAsync(userController.renderResetPasswordForm))
+    .post(wrapAsync(userController.resetPassword))
+
 module.exports = router
