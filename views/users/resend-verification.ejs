@@ -1,0 +1,25 @@
+<%layout("/layouts/boilerplate")%>
+
+<div class="row mt-3">
+    <h1 class="col-6 offset-3">Resend Verification Email</h1>
+    <div class="col-8 offset-2">
+        <p class="text-muted">Enter your registered email address below, and we'll send you a new link to verify your account.</p>
+        <form action="/resend-verification" method="POST" class="needs-validation" novalidate>
+            <div class="mb-3">
+                <label for="email" class="form-label">Email address</label>
+                <input
+                    name="email"
+                    id="email"
+                    type="email"
+                    class="form-control"
+                    placeholder="you@example.com"
+                    required
+                >
+                <div class="invalid-feedback">Please enter a valid email address.</div>
+            </div>
+            <button class="btn btn-success">Send Verification Link</button>
+            <a href="/login" class="btn btn-link">Back to Login</a>
+        </form>
+    </div>
+</div>
+

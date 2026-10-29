@@ -3,13 +3,13 @@ const router = express.Router()
 const User = require("../models/user.js")
 const wrapAsync = require("../utils/wrapAsync.js")
 const passport = require("passport")
-const {saveRedirectUrl} = require("../middleware.js")
+const {saveRedirectUrl, validateSignup} = require("../middleware.js")
 const userController = require("../controllers/users.js")
 
 router
   .route("/signup")
   .get(userController.renderSignupForm)
-  .post(wrapAsync(userController.signup))
+  .post(validateSignup, wrapAsync(userController.signup))
 
 
 router.route("/login")
@@ -29,5 +29,13 @@ router.route("/forgot-password")
 router.route("/reset-password/:token")
     .get(wrapAsync(userController.renderResetPasswordForm))
     .post(wrapAsync(userController.resetPassword))
+
+// Email verification route (token from email link)
+router.get("/verify-email/:token", wrapAsync(userController.verifyEmail))
+
+// Resend verification email routes
+router.route("/resend-verification")
+    .get(userController.renderResendVerificationForm)
+    .post(wrapAsync(userController.resendVerification))
 
 module.exports = router

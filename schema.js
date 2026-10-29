@@ -25,3 +25,25 @@ module.exports.reviewSchema = Joi.object({
     }).required()
 })
 
+// Validates signup form data before hitting the DB
+module.exports.signupSchema = Joi.object({
+    username: Joi.string().alphanum().min(3).max(30).required()
+        .messages({
+            "string.alphanum": "Username can only contain letters and numbers.",
+            "string.min":      "Username must be at least 3 characters.",
+            "any.required":    "Username is required.",
+        }),
+    email: Joi.string()
+        .email({ tlds: { allow: false } })   // validates format, no TLD whitelist check
+        .required()
+        .messages({
+            "string.email":   "Please enter a valid email address.",
+            "any.required":   "Email is required.",
+        }),
+    password: Joi.string().min(6).required()
+        .messages({
+            "string.min":   "Password must be at least 6 characters.",
+            "any.required": "Password is required.",
+        }),
+})
+

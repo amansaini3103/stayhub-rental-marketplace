@@ -1,41 +1,72 @@
 const User = require("../models/user")
 const crypto = require("crypto")
-const { sendPasswordResetEmail } = require("../utils/sendEmail")
+const { sendPasswordResetEmail, sendVerificationEmail } = require("../utils/sendEmail")
 
 module.exports.renderSignupForm = (req,res)=>{
     res.render("users/signup.ejs")
 }
 
-module.exports.signup = async(req,res)=>{
-    try{
-        let {username,email,password} = req.body
-    const newUser = new User({email,username})
-    const registeredUser =await User.register(newUser,password)
-    console.log(registeredUser)
-    req.login(registeredUser,(err)=>{
-        if(err){
-            next(err)
+module.exports.signup = async (req, res) => {
+    try {
+        let { username, email, password } = req.body
+
+        // Check if an account already exists with this email
+        const existingEmail = await User.findOne({ email })
+        if (existingEmail) {
+            req.flash("error", "An account with that email address already exists.")
+            return res.redirect("/signup")
         }
-        else{req.flash("success","Welcome to Wanderlust")
-        res.redirect("/listings")} 
-       
-    })
-   
-    }catch(e){
-        req.flash("error",e.message)
+
+        // Generate a cryptographically secure random token for email verification
+        const rawToken = crypto.randomBytes(32).toString("hex")
+        const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex")
+
+        const newUser = new User({
+            email,
+            username,
+            isVerified: false,
+            verificationToken: hashedToken,
+            verificationTokenExpiry: Date.now() + 24 * 60 * 60 * 1000, // 24 hours
+        })
+
+        const registeredUser = await User.register(newUser, password)
+
+        // Build verification link using the RAW token
+        const verifyUrl = `${process.env.APP_URL}/verify-email/${rawToken}`
+
+        try {
+            await sendVerificationEmail(registeredUser.email, verifyUrl)
+            req.flash("success", "Registration successful! A verification link has been sent to your email. Please verify before logging in.")
+            res.redirect("/login")
+        } catch (emailErr) {
+            console.error("Verification email failed to send:", emailErr)
+            req.flash("error", "Account created, but failed to send verification email. Please use the resend verification link.")
+            res.redirect("/login")
+        }
+    } catch (e) {
+        req.flash("error", e.message)
         res.redirect("/signup")
     }
-   
 }
 
 module.exports.renderLoginForm = (req,res)=>{
     res.render("users/login.ejs")
 }
 
-module.exports.login =async(req,res)=>{
-req.flash("success","Welcome back to Wanderlust!")
-let redirectUrl = res.locals.redirectUrl || "/listings"
-res.redirect(redirectUrl)
+module.exports.login = async (req, res, next) => {
+    // Check if the user has verified their email address
+    if (!req.user.isVerified) {
+        req.logout((err) => {
+            if (err) return next(err)
+            req.flash("error", "Please verify your email address before logging in. Check your inbox or request a new verification link below.")
+            return res.redirect("/login")
+        })
+        return
+    }
+
+    req.flash("success", "Welcome back to Wanderlust!")
+    let redirectUrl = res.locals.redirectUrl || "/listings"
+    res.redirect(redirectUrl)
 }
 
 module.exports.logout = (req,res,next)=>{
@@ -140,5 +171,73 @@ module.exports.resetPassword = async (req, res) => {
     await user.save()
 
     req.flash("success", "Password updated! Please log in with your new password.")
+    res.redirect("/login")
+}
+
+// GET /verify-email/:token — verify email address with token from email link
+module.exports.verifyEmail = async (req, res) => {
+    const { token } = req.params
+
+    // Hash the raw token to compare with stored DB hash
+    const hashedToken = crypto.createHash("sha256").update(token).digest("hex")
+
+    const user = await User.findOne({
+        verificationToken: hashedToken,
+        verificationTokenExpiry: { $gt: Date.now() },
+    })
+
+    if (!user) {
+        req.flash("error", "Verification link is invalid or has expired.")
+        return res.redirect("/resend-verification")
+    }
+
+    user.isVerified = true
+    user.verificationToken = undefined
+    user.verificationTokenExpiry = undefined
+    await user.save()
+
+    req.flash("success", "Email verified successfully! You can now log in.")
+    res.redirect("/login")
+}
+
+// GET /resend-verification — render form to request a new verification email
+module.exports.renderResendVerificationForm = (req, res) => {
+    res.render("users/resend-verification.ejs")
+}
+
+// POST /resend-verification — generate new verification token and email it
+module.exports.resendVerification = async (req, res) => {
+    const { email } = req.body
+    const user = await User.findOne({ email })
+
+    // Generic message to prevent email enumeration
+    if (!user) {
+        req.flash("success", "If an unverified account with that email exists, a new verification link has been sent.")
+        return res.redirect("/login")
+    }
+
+    if (user.isVerified) {
+        req.flash("success", "Your email address is already verified. Please log in.")
+        return res.redirect("/login")
+    }
+
+    // Generate fresh token
+    const rawToken = crypto.randomBytes(32).toString("hex")
+    const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex")
+
+    user.verificationToken = hashedToken
+    user.verificationTokenExpiry = Date.now() + 24 * 60 * 60 * 1000 // 24 hours
+    await user.save()
+
+    const verifyUrl = `${process.env.APP_URL}/verify-email/${rawToken}`
+
+    try {
+        await sendVerificationEmail(user.email, verifyUrl)
+        req.flash("success", "A new verification link has been sent to your email. Please check your inbox.")
+    } catch (err) {
+        console.error("Resend verification email failed:", err)
+        req.flash("error", "Failed to send email. Please try again later.")
+    }
+
     res.redirect("/login")
 }

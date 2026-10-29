@@ -1,6 +1,6 @@
 const Listing = require("./models/listing")
 const Review = require("./models/review.js")
-const {listingSchema,reviewSchema} = require("./schema.js")
+const {listingSchema, reviewSchema, signupSchema} = require("./schema.js")
 
 const ExpressError = require("./utils/ExpressError")
 
@@ -67,4 +67,15 @@ module.exports.isReviewAuthor=async(req,res,next)=>{
 
     }
     
+}
+
+module.exports.validateSignup = (req, res, next) => {
+    const { error } = signupSchema.validate(req.body, { abortEarly: false })
+    if (error) {
+        // Join all validation messages and show as a single flash error
+        const errMsg = error.details.map((el) => el.message).join(". ")
+        req.flash("error", errMsg)
+        return res.redirect("/signup")
+    }
+    next()
 }
