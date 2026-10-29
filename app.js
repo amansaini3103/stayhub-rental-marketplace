@@ -1,3 +1,7 @@
+if (process.env.NODE_ENV !== "production") {
+    require("dotenv").config()
+}
+
 const express = require("express")
 const app = express()
 const mongoose = require("mongoose")
@@ -19,7 +23,7 @@ const listingRouter = require("./routes/listing.js")
 const reviewRouter = require("./routes/review.js")
 const userRouter = require("./routes/user.js")
 
-const MONGO_URL = "mongodb://127.0.0.1:27017/wanderlust"
+const MONGO_URL = process.env.MONGO_URL
 
 main()
 .then(()=>{
@@ -42,7 +46,7 @@ app.engine('ejs',ejsMate)
 app.use(express.static(path.join(__dirname, "/public")))
 
 const sessionOptions = {
-    secret:"mysupersecretcode",
+    secret: process.env.SESSION_SECRET,
     resave:false,
     saveUninitialized:true,
     cookie:{
@@ -203,6 +207,7 @@ app.use((err,req,res,next)=>{
 
 
 
-app.listen(8080,()=>{
-    console.log("server is listening to port 8080")
+const PORT = process.env.PORT || 8080
+app.listen(PORT, () => {
+    console.log(`server is listening to port ${PORT}`)
 })
