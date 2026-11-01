@@ -6,7 +6,46 @@
         </div>
             
         <div class="card col-6 offset-3 show-card listing-card"> 
-                <img class="card-img-top show-img" src="<%=listing.image.url%>"  alt="listing_image">
+            <% if (listing.images && listing.images.length > 1) { %>
+                <div id="listingCarousel" class="carousel slide mb-3" data-bs-ride="false">
+                    <div class="carousel-indicators">
+                        <% listing.images.forEach((img, i) => { %>
+                            <button type="button" data-bs-target="#listingCarousel" data-bs-slide-to="<%= i %>" class="<%= i === 0 ? 'active' : '' %>" aria-current="<%= i === 0 ? 'true' : 'false' %>" aria-label="Slide <%= i + 1 %>"></button>
+                        <% }) %>
+                    </div>
+                    <div class="carousel-inner">
+                        <% listing.images.forEach((img, i) => { %>
+                            <div class="carousel-item <%= i === 0 ? 'active' : '' %>">
+                                <img src="<%= img.url %>" class="d-block w-100 show-img" alt="listing_image">
+                            </div>
+                        <% }) %>
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#listingCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#listingCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
+                </div>
+                <!-- Thumbnail preview row -->
+                <div class="d-flex gap-2 mb-3 px-2 overflow-auto">
+                    <% listing.images.forEach((img, i) => { %>
+                        <img src="<%= img.url %>"
+                             class="rounded border"
+                             style="width: 60px; height: 45px; object-fit: cover; cursor: pointer;"
+                             onclick="const c = bootstrap.Carousel.getOrCreateInstance(document.getElementById('listingCarousel')); c.to(<%= i %>)"
+                             alt="thumb <%= i + 1 %>">
+                    <% }) %>
+                </div>
+            <% } else if (listing.images && listing.images.length === 1) { %>
+                <img class="card-img-top show-img" src="<%= listing.images[0].url %>" alt="listing_image">
+            <% } else if (listing.image && listing.image.url) { %>
+                <img class="card-img-top show-img" src="<%= listing.image.url %>" alt="listing_image">
+            <% } else { %>
+                <img class="card-img-top show-img" src="https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60" alt="listing_image">
+            <% } %>
                <div class="card-body">
                    <p class="card-text">Owned by <%=listing.owner.username%></p>
                    <p class="card-text"><%=listing.description%></p>

@@ -1,44 +1,67 @@
-const mongoose = require("mongoose")
-const Review = require("./review.js")
-const Schema = mongoose.Schema
+const mongoose = require("mongoose");
+const Review = require("./review.js");
+const Schema = mongoose.Schema;
 
-const listingSchema= new Schema({
-    title:String,
-    description:String,
-    // image:{
-    //     type:String,
-    //     default:"https://plus.unsplash.com/premium_photo-1748882218591-0755e2a8baa2?q=80&w=2075&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    //     set:(v)=>v===""?"https://plus.unsplash.com/premium_photo-1748882218591-0755e2a8baa2?q=80&w=2075&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D":v,
-    // },
-    image: {
-  filename: String,
-  url: String
-},
-
-    price:Number,
-    location:String,
-    country:String,
-    reviews:[
-      {
-      type:Schema.Types.ObjectId,
-      ref:"Review"
-      }
-     ],
-     owner:{
-      type:Schema.Types.ObjectId,
-      ref:"User"
-     }
-})
-
-listingSchema.post("findOneAndDelete", async (listing) => {
-  console.log("deleting reviews")
-  if (listing) {
-    await Review.deleteMany({ _id: { $in: listing.reviews } });
-  }
+const imageSchema = new Schema({
+    filename: String,
+    url: String,
 });
 
+const listingSchema = new Schema({
+    title: {
+        type: String,
+        required: true,
+    },
+    description: String,
+    image: {
+        filename: String,
+        url: String,
+    },
+    images: [imageSchema],
+    price: Number,
+    location: String,
+    country: String,
+    reviews: [
+        {
+            type: Schema.Types.ObjectId,
+            ref: "Review",
+        },
+    ],
+    owner: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+    },
+});
 
-const Listing = mongoose.model("Listing", listingSchema)
+// Ensure `images` is populated if an older listing only has `image`
+listingSchema.post("init", function (doc) {
+    if ((!doc.images || doc.images.length === 0) && doc.image && doc.image.url) {
+        doc.images = [{ url: doc.image.url, filename: doc.image.filename || "listingimage" }];
+    }
+});
+
+// Keep `image` (cover image) synced with the first item in `images`
+listingSchema.pre("save", function (next) {
+    if (this.images && this.images.length > 0) {
+        this.image = {
+            url: this.images[0].url,
+            filename: this.images[0].filename,
+        };
+    } else if (this.image && this.image.url && (!this.images || this.images.length === 0)) {
+        this.images = [{
+            url: this.image.url,
+            filename: this.image.filename || "listingimage",
+        }];
+    }
+    next();
+});
+
+listingSchema.post("findOneAndDelete", async (listing) => {
+    console.log("deleting reviews");
+    if (listing) {
+        await Review.deleteMany({ _id: { $in: listing.reviews } });
+    }
+});
+
+const Listing = mongoose.model("Listing", listingSchema);
 module.exports = Listing;
-
-

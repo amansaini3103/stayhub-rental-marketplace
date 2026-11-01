@@ -3,45 +3,114 @@
     <div class="col-8 offset-2">
         <br><br>
         <h3>Create a new listing</h3>
-      <form method="POST" action="/listings" novalidate class="needs-validation">   
-        <div class="mb-3"> <label for="title" class="form-label">Title</label>
-       <input name="listing[title]" placeholder="Add a catchy title" type="text" class="form-control" required>
-       <div class="valid-feedback">Title looks good</div>
-      </div>
-      <div class="mb-3">
-         <label for="title" class="form-label">description</label>
-        <textarea name="listing[description]"  class="form-control" required></textarea>
-        <div class="invalid-feedback">Please  enter a short descripteion</div>
-      </div>
-      <div class="mb-3">
-        <label for="image" class="form-label">Image link</label>
-        
+      <form method="POST" action="/listings" novalidate class="needs-validation" enctype="multipart/form-data">   
+        <div class="mb-3">
+          <label for="title" class="form-label">Title</label>
+          <input name="listing[title]" placeholder="Add a catchy title" type="text" class="form-control" required>
+          <div class="valid-feedback">Title looks good</div>
+        </div>
 
-        <input name="listing[image][url]" placeholder="enter image URL/Link" type="text" class="form-control">
+        <div class="mb-3">
+          <label for="description" class="form-label">Description</label>
+          <textarea name="listing[description]" class="form-control" required></textarea>
+          <div class="invalid-feedback">Please enter a short description</div>
+        </div>
 
-      </div>
-      <div class="row">
-        <div class="mb-3 col-md-4">
-        <label for="Price" class="form-label">Price</label>
-        <input name="listing[price]" placeholder="1200"
-        class="form-control" required>
-       <div class="invalid-feedback">Price should be valid</div>
-      </div>
-      <div class="mb-3 col-md-8">
-        <label for="Country" class="form-label">Country</label>
-        <input name="listing[country]" placeholder="India" type="text" class="form-control" required>
-        <div class="invalid-feedback">country name should be valid</div>
-      </div>
-      </div>
+        <div class="mb-3">
+          <label for="image-input" class="form-label fw-semibold">Upload Listing Images</label>
+          <input id="image-input" name="listing[image]" type="file" class="form-control" multiple required accept="image/*">
+          <div class="form-text text-muted">
+            <i class="fa-solid fa-circle-info me-1"></i>You can select multiple photos at once (hold <strong>Ctrl</strong>/<strong>Cmd</strong>) or add photos one by one.
+          </div>
+          <div class="invalid-feedback">Please upload at least one image</div>
+
+          <!-- Selected image count & preview grid -->
+          <div id="image-count-badge" class="mt-2 text-success fw-bold small" style="display: none;"></div>
+          <div id="preview-grid" class="row row-cols-2 row-cols-md-4 g-2 mt-1" style="display: none;"></div>
+        </div>
+
+        <div class="row">
+          <div class="mb-3 col-md-4">
+            <label for="price" class="form-label">Price</label>
+            <input name="listing[price]" placeholder="1200" class="form-control" required>
+            <div class="invalid-feedback">Price should be valid</div>
+          </div>
+          <div class="mb-3 col-md-8">
+            <label for="country" class="form-label">Country</label>
+            <input name="listing[country]" placeholder="India" type="text" class="form-control" required>
+            <div class="invalid-feedback">Country name should be valid</div>
+          </div>
+        </div>
     
-      <div class="mb-3">
-        <label for="Location" class="form-label">Location</label>
-         <input name="listing[location]" placeholder="Jaipur, Rajasthan" type="text" class="form-control" required>
-         <div class="invalid-feedback">location should be valid</div>
-      </div>
+        <div class="mb-3">
+          <label for="location" class="form-label">Location</label>
+          <input name="listing[location]" placeholder="Jaipur, Rajasthan" type="text" class="form-control" required>
+          <div class="invalid-feedback">Location should be valid</div>
+        </div>
         
         <button class="btn btn-dark add-btn mt-3">Add</button>
-       <br><br>
-     </form>
+        <br><br>
+      </form>
     </div>
- </div>
+</div>
+
+<script>
+  const fileInput = document.getElementById("image-input");
+  const previewGrid = document.getElementById("preview-grid");
+  const countBadge = document.getElementById("image-count-badge");
+  let dt = new DataTransfer();
+
+  fileInput.addEventListener("change", function () {
+    // Append newly chosen files into the DataTransfer accumulator
+    for (let file of this.files) {
+      dt.items.add(file);
+    }
+    this.files = dt.files;
+    updatePreviews();
+  });
+
+  function updatePreviews() {
+    previewGrid.innerHTML = "";
+    if (dt.files.length === 0) {
+      previewGrid.style.display = "none";
+      countBadge.style.display = "none";
+      return;
+    }
+
+    previewGrid.style.display = "flex";
+    countBadge.style.display = "block";
+    countBadge.innerHTML = `<i class="fa-solid fa-check me-1"></i>${dt.files.length} image${dt.files.length > 1 ? "s" : ""} selected for upload`;
+
+    Array.from(dt.files).forEach((file, index) => {
+      const col = document.createElement("div");
+      col.className = "col position-relative";
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        col.innerHTML = `
+          <div class="card h-100 shadow-sm border">
+            <img src="${e.target.result}" class="card-img-top" style="height: 100px; object-fit: cover;" alt="preview">
+            <button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 m-1 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 13px; line-height: 1;" onclick="removeFile(${index})" title="Remove image">
+              &times;
+            </button>
+            <div class="card-body p-1 text-truncate text-center" style="font-size: 0.7rem;">
+              ${file.name}
+            </div>
+          </div>
+        `;
+      };
+      reader.readAsDataURL(file);
+      previewGrid.appendChild(col);
+    });
+  }
+
+  window.removeFile = function (index) {
+    const newDt = new DataTransfer();
+    Array.from(dt.files).forEach((file, i) => {
+      if (i !== index) newDt.items.add(file);
+    });
+    dt = newDt;
+    fileInput.files = dt.files;
+    updatePreviews();
+  };
+</script>

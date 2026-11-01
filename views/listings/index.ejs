@@ -99,7 +99,14 @@
       <% for(let listing of allListings){ %>
         <a href="/listings/<%=listing._id%>" class="listing-link">
           <div class="card col listing-card">
-            <img class="card-img-top" src="<%=listing.image.url%>" alt="Card  image cap" style="height:20rem">
+            <div class="position-relative">
+              <img class="card-img-top" src="<%= listing.image?.url || (listing.images && listing.images[0]?.url) || 'https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60' %>" alt="Card image cap" style="height:20rem; object-fit: cover;">
+              <% if (listing.images && listing.images.length > 1) { %>
+                <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
+                  <i class="fa-solid fa-images me-1"></i><%= listing.images.length %>
+                </span>
+              <% } %>
+            </div>
             <div class="card-img-overlay"></div>
             <div class="card-body">
               <p class="card-text">
