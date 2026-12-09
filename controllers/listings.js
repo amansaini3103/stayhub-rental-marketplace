@@ -2,8 +2,85 @@ const Listing = require("../models/listing");
 const { cloudinary } = require("../cloudConfig.js");
 
 module.exports.index = async (req, res) => {
-    const allListings = await Listing.find({});
-    res.render("listings/index.ejs", { allListings });
+    const { q, category, minPrice, maxPrice, location } = req.query;
+    let queryConditions = [];
+
+    // 1. Search keyword (matches title, description, location, country, or category)
+    if (q && q.trim()) {
+        const qRegex = new RegExp(q.trim(), "i");
+        queryConditions.push({
+            $or: [
+                { title: qRegex },
+                { description: qRegex },
+                { location: qRegex },
+                { country: qRegex },
+                { category: qRegex },
+            ],
+        });
+    }
+
+    // 2. Category filter
+    if (category && category.trim()) {
+        queryConditions.push({
+            category: new RegExp(`^${category.trim()}$`, "i"),
+        });
+    }
+
+    // 3. Specific location filter
+    if (location && location.trim()) {
+        const locRegex = new RegExp(location.trim(), "i");
+        queryConditions.push({
+            $or: [
+                { location: locRegex },
+                { country: locRegex },
+            ],
+        });
+    }
+
+    // 4. Price range filter
+    if ((minPrice !== undefined && minPrice !== "") || (maxPrice !== undefined && maxPrice !== "")) {
+        let priceFilter = {};
+        if (minPrice !== undefined && minPrice !== "" && !isNaN(minPrice)) {
+            priceFilter.$gte = Number(minPrice);
+        }
+        if (maxPrice !== undefined && maxPrice !== "" && !isNaN(maxPrice)) {
+            priceFilter.$lte = Number(maxPrice);
+        }
+        if (Object.keys(priceFilter).length > 0) {
+            queryConditions.push({ price: priceFilter });
+        }
+    }
+
+    const finalQuery = queryConditions.length > 0 ? { $and: queryConditions } : {};
+    const allListings = await Listing.find(finalQuery);
+
+    // Dynamic price bounds across all listings for sliders
+    const priceStats = await Listing.aggregate([
+        {
+            $group: {
+                _id: null,
+                minPrice: { $min: "$price" },
+                maxPrice: { $max: "$price" },
+            },
+        },
+    ]);
+    const dynamicMin = priceStats[0]?.minPrice || 0;
+    const dynamicMax = priceStats[0]?.maxPrice || 50000;
+
+    res.render("listings/index.ejs", {
+        allListings,
+        currentFilters: {
+            q: q ? q.trim() : "",
+            category: category ? category.trim() : "",
+            minPrice: minPrice !== undefined ? minPrice : "",
+            maxPrice: maxPrice !== undefined ? maxPrice : "",
+            location: location ? location.trim() : "",
+        },
+        priceBounds: {
+            min: dynamicMin,
+            max: dynamicMax,
+        },
+    });
 };
 
 module.exports.renderNewForm = (req, res) => {

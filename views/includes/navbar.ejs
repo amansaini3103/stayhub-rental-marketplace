@@ -16,9 +16,8 @@
   .search-inp{
     border-radius:25px;
     padding:0.5rem 3rem 0.5rem 3rem;
-    font-size:0.8;
+    font-size:0.85rem;
   }
-   
 </style>
 <nav class="navbar navbar-expand-md bg-body-light border-bottom sticky-top">
   <div class="container-fluid">
@@ -40,12 +39,13 @@
         <a class="nav-link" href="/listings">Explore</a>
       </div>
       <div class="navbar-nav ms-auto">
-        <form class="d-flex" role="search">
+        <form class="d-flex" role="search" method="GET" action="/listings">
           <input
             class="form-control me-2 search-inp"
             type="search"
-            placeholder="Search destinations"
-            
+            name="q"
+            placeholder="Search destinations, title, category..."
+            value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
           />
           <button class="btn search-btn" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Search</button>
         </form>

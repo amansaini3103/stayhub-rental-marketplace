@@ -1,147 +1,495 @@
 <%layout("/layouts/boilerplate")%>
-  <style>
-    #filters{
-      display:flex;
-      flex-wrap:wrap;
-      margin-top: 0.4rem ;
-      margin-bottom: 2rem;
-      align-items:center;
-      
-    }
-    
 
-    .filter{
-      text-align:center;
-      margin-right:2rem;
-      margin-top: 2rem ;
-      opacity:0.7;
+<%
+  // Helper to build URLs preserving or toggling filters
+  function getCategoryUrl(cat) {
+    const params = new URLSearchParams();
+    if (currentFilters.q) params.set('q', currentFilters.q);
+    if (currentFilters.location) params.set('location', currentFilters.location);
+    if (currentFilters.minPrice) params.set('minPrice', currentFilters.minPrice);
+    if (currentFilters.maxPrice) params.set('maxPrice', currentFilters.maxPrice);
+    // If clicking the currently active category, toggle it off (clear)
+    if (cat && cat !== currentFilters.category) {
+      params.set('category', cat);
     }
-    .filter:hover{
-      opacity:1;
-      cursor:pointer;
+    const qs = params.toString();
+    return qs ? `/listings?${qs}` : '/listings';
+  }
+
+  function getRemoveFilterUrl(filterKey) {
+    const params = new URLSearchParams();
+    if (filterKey !== 'q' && currentFilters.q) params.set('q', currentFilters.q);
+    if (filterKey !== 'category' && currentFilters.category) params.set('category', currentFilters.category);
+    if (filterKey !== 'location' && currentFilters.location) params.set('location', currentFilters.location);
+    if (filterKey !== 'price') {
+      if (currentFilters.minPrice) params.set('minPrice', currentFilters.minPrice);
+      if (currentFilters.maxPrice) params.set('maxPrice', currentFilters.maxPrice);
     }
-    .filter p{
-      font-size:0.8rem;
-    }
-    .tax-info{
-      display: none;
-    }
-    .tax-toggle{
-      border:1px solid black;
-      border-radius:1rem;
-      height:3.25rem;
-      padding:1rem;
-      margin-left:3rem;
-      margin-top: 2rem ;
-      display:flex;
-      align-items:center;
-    }
-  </style>
-  
-    <div id="filters">
-      <div class="filter">
-        <div><i class="fa-solid fa-fire"></i></div>
-        Trending
+    const qs = params.toString();
+    return qs ? `/listings?${qs}` : '/listings';
+  }
+
+  const activeFilterCount = (currentFilters.category ? 1 : 0) + 
+                            (currentFilters.location ? 1 : 0) + 
+                            ((currentFilters.minPrice || currentFilters.maxPrice) ? 1 : 0);
+  const hasAnyFilter = currentFilters.q || currentFilters.category || currentFilters.location || currentFilters.minPrice || currentFilters.maxPrice;
+%>
+
+<style>
+  .filters-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  #filters-scroll {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    gap: 1.5rem;
+    padding-bottom: 0.5rem;
+    scrollbar-width: none;
+    flex: 1;
+    min-width: 300px;
+  }
+
+  #filters-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-item {
+    text-align: center;
+    opacity: 0.65;
+    transition: all 0.2s ease-in-out;
+    padding-bottom: 0.35rem;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    min-width: 60px;
+    white-space: nowrap;
+    color: #222;
+    text-decoration: none;
+  }
+
+  .filter-item i {
+    font-size: 1.25rem;
+    margin-bottom: 0.3rem;
+    display: block;
+  }
+
+  .filter-item p {
+    font-size: 0.78rem;
+    margin: 0;
+  }
+
+  .filter-item:hover {
+    opacity: 1;
+    border-bottom: 2px solid #ccc;
+    color: #000;
+  }
+
+  .filter-item.active {
+    opacity: 1;
+    font-weight: 700;
+    border-bottom: 2px solid #000;
+    color: #000;
+  }
+
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .filter-modal-btn {
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    height: 3.25rem;
+    padding: 0 1rem;
+    display: inline-flex;
+    align-items: center;
+    font-weight: 500;
+    font-size: 0.88rem;
+    background: #fff;
+    color: #222;
+    transition: all 0.2s;
+  }
+
+  .filter-modal-btn:hover {
+    border-color: #000;
+    background: #f8f9fa;
+    color: #000;
+  }
+
+  .tax-toggle {
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    height: 3.25rem;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    background: #fff;
+    font-size: 0.88rem;
+  }
+
+  .tax-info {
+    display: none;
+  }
+
+  .active-pill {
+    background-color: #f1f1f1;
+    border: 1px solid #ddd;
+    color: #333;
+    padding: 0.35rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .active-pill a {
+    color: #777;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .active-pill a:hover {
+    color: #dc3545;
+  }
+</style>
+
+<div class="filters-container">
+  <!-- Scrollable Categories Bar -->
+  <div id="filters-scroll">
+    <a href="<%= getCategoryUrl('') %>" class="filter-item <%= !currentFilters.category ? 'active' : '' %>">
+      <i class="fa-solid fa-border-all"></i>
+      <p>All</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Trending') %>" class="filter-item <%= currentFilters.category === 'Trending' ? 'active' : '' %>">
+      <i class="fa-solid fa-fire"></i>
+      <p>Trending</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Rooms') %>" class="filter-item <%= currentFilters.category === 'Rooms' ? 'active' : '' %>">
+      <i class="fa-solid fa-bed"></i>
+      <p>Rooms</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Iconic Cities') %>" class="filter-item <%= currentFilters.category === 'Iconic Cities' ? 'active' : '' %>">
+      <i class="fa-solid fa-mountain-city"></i>
+      <p>Iconic Cities</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Mountains') %>" class="filter-item <%= currentFilters.category === 'Mountains' ? 'active' : '' %>">
+      <i class="fa-solid fa-mountain"></i>
+      <p>Mountains</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Castles') %>" class="filter-item <%= currentFilters.category === 'Castles' ? 'active' : '' %>">
+      <i class="fa-brands fa-fort-awesome"></i>
+      <p>Castles</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Amazing Pools') %>" class="filter-item <%= currentFilters.category === 'Amazing Pools' ? 'active' : '' %>">
+      <i class="fa-solid fa-person-swimming"></i>
+      <p>Pools</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Camping') %>" class="filter-item <%= currentFilters.category === 'Camping' ? 'active' : '' %>">
+      <i class="fa-solid fa-campground"></i>
+      <p>Camping</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Farms') %>" class="filter-item <%= currentFilters.category === 'Farms' ? 'active' : '' %>">
+      <i class="fa-solid fa-cow"></i>
+      <p>Farms</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Arctic') %>" class="filter-item <%= currentFilters.category === 'Arctic' ? 'active' : '' %>">
+      <i class="fa-solid fa-snowflake"></i>
+      <p>Arctic</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Domes') %>" class="filter-item <%= currentFilters.category === 'Domes' ? 'active' : '' %>">
+      <i class="fa-solid fa-igloo"></i>
+      <p>Domes</p>
+    </a>
+
+    <a href="<%= getCategoryUrl('Boats') %>" class="filter-item <%= currentFilters.category === 'Boats' ? 'active' : '' %>">
+      <i class="fa-solid fa-ship"></i>
+      <p>Boats</p>
+    </a>
+  </div>
+
+  <!-- Right Side Controls: Filter Modal Button + Tax Toggle -->
+  <div class="controls-bar">
+    <button type="button" class="btn filter-modal-btn" data-bs-toggle="modal" data-bs-target="#filterModal">
+      <i class="fa-solid fa-sliders me-2"></i>Filters
+      <% if (activeFilterCount > 0) { %>
+        <span class="badge bg-danger rounded-pill ms-2"><%= activeFilterCount %></span>
+      <% } %>
+    </button>
+
+    <div class="tax-toggle">
+      <div class="form-check-reverse form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="switchCheckDefault">
+        <label class="form-check-label" for="switchCheckDefault">Display Taxes</label>
       </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-bed"></i></div>
-        Rooms
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-mountain-city"></i></div>
-        Iconic Cities
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-mountain"></i></div>
-        Moutains
-      </div>
-      <div class="filter">
-        <div><i class="fa-brands fa-fort-awesome"></i></div>
-        Castles
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-person-swimming"></i></div>
-        Amazing Pools
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-campground"></i></div>
-        Camping
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-cow"></i></div>
-        Farms
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-snowflake"></i></div>
-        Arctic 
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-igloo"></i></i></div>
-        Domes
-      </div>
-      <div class="filter">
-        <div><i class="fa-solid fa-ship"></i></div>
-        Boats 
-      </div>
-      
-      <div class="tax-toggle">
-        <div class="form-check-reverse form-switch">
-       <input class="form-check-input" type="checkbox" role="switch" id="switchCheckDefault">
-       <label class="form-check-label" for="switchCheckDefault">Display Total after Taxes</label>
-       </div>
-      </div>
-      
     </div>
-    <!-- <form method="GET" action="/listings/new">
-        <button>Create New Listing</button>
-    </form> -->
-    <div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">
-      <% for(let listing of allListings){ %>
-        <a href="/listings/<%=listing._id%>" class="listing-link">
-          <div class="card col listing-card">
-            <div class="position-relative">
-              <img class="card-img-top" src="<%= listing.image?.url || (listing.images && listing.images[0]?.url) || 'https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60' %>" alt="Card image cap" style="height:20rem; object-fit: cover;">
-              <% if (listing.images && listing.images.length > 1) { %>
-                <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
-                  <i class="fa-solid fa-images me-1"></i><%= listing.images.length %>
-                </span>
-              <% } %>
-            </div>
-            <div class="card-img-overlay"></div>
-            <div class="card-body">
-              <p class="card-text">
-                <%=listing.title%>
-                  <br>
-                  &#x20B9 <%= (Number(listing.price) || 0).toLocaleString("en-IN") %>
-                  <i class="tax-info">&nbsp;&nbsp;+18% GST</i>
-              </p>
+  </div>
+</div>
+
+<!-- Active Filter Badges -->
+<% if (hasAnyFilter) { %>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4 p-2 bg-light rounded border">
+    <span class="text-muted small fw-semibold me-1">
+      <i class="fa-solid fa-filter me-1"></i><%= allListings.length %> listing<%= allListings.length === 1 ? '' : 's' %> found:
+    </span>
+
+    <% if (currentFilters.q) { %>
+      <span class="active-pill">
+        Search: "<strong><%= currentFilters.q %></strong>"
+        <a href="<%= getRemoveFilterUrl('q') %>" title="Remove search">&times;</a>
+      </span>
+    <% } %>
+
+    <% if (currentFilters.category) { %>
+      <span class="active-pill">
+        Category: <strong><%= currentFilters.category %></strong>
+        <a href="<%= getRemoveFilterUrl('category') %>" title="Remove category">&times;</a>
+      </span>
+    <% } %>
+
+    <% if (currentFilters.location) { %>
+      <span class="active-pill">
+        Location: <strong><%= currentFilters.location %></strong>
+        <a href="<%= getRemoveFilterUrl('location') %>" title="Remove location">&times;</a>
+      </span>
+    <% } %>
+
+    <% if (currentFilters.minPrice || currentFilters.maxPrice) { %>
+      <span class="active-pill">
+        Price: <strong>&#8377;<%= Number(currentFilters.minPrice || priceBounds.min).toLocaleString('en-IN') %> - &#8377;<%= Number(currentFilters.maxPrice || priceBounds.max).toLocaleString('en-IN') %></strong>
+        <a href="<%= getRemoveFilterUrl('price') %>" title="Remove price filter">&times;</a>
+      </span>
+    <% } %>
+
+    <a href="/listings" class="btn btn-sm btn-outline-danger ms-auto">Reset All</a>
+  </div>
+<% } %>
+
+<!-- Filter Modal (Price Range, Location, Category) -->
+<div class="modal fade" id="filterModal" tabindex="-1" aria-labelledby="filterModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="GET" action="/listings" id="filtersForm">
+        <!-- Retain search keyword if present -->
+        <% if (currentFilters.q) { %>
+          <input type="hidden" name="q" value="<%= currentFilters.q %>">
+        <% } %>
+
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="filterModalLabel"><i class="fa-solid fa-sliders me-2"></i>Filters</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Location Filter -->
+          <div class="mb-4">
+            <label for="modalLocation" class="form-label fw-bold">Location / Destination</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-location-dot"></i></span>
+              <input
+                type="text"
+                class="form-control"
+                id="modalLocation"
+                name="location"
+                placeholder="e.g. Goa, Malibu, Italy, Aspen"
+                value="<%= currentFilters.location %>"
+              >
             </div>
           </div>
-          <%}%>
-        </a>
+
+          <hr>
+
+          <!-- Price Range Filter with Slider & Min/Max inputs -->
+          <div class="mb-4">
+            <label class="form-label fw-bold d-flex justify-content-between">
+              <span>Price Range (per night)</span>
+              <span class="text-muted small" id="sliderValueDisplay">
+                &#8377;<%= Number(currentFilters.minPrice || priceBounds.min).toLocaleString('en-IN') %> - &#8377;<%= Number(currentFilters.maxPrice || priceBounds.max).toLocaleString('en-IN') %>
+              </span>
+            </label>
+
+            <!-- Price Slider for Max Price -->
+            <div class="mb-3 px-1">
+              <input
+                type="range"
+                class="form-range"
+                id="priceSlider"
+                min="<%= priceBounds.min %>"
+                max="<%= Math.max(priceBounds.max, 25000) %>"
+                step="250"
+                value="<%= currentFilters.maxPrice || priceBounds.max %>"
+              >
+            </div>
+
+            <!-- Min and Max Price Inputs -->
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="minPrice" class="form-label small text-muted">Minimum (&#8377;)</label>
+                <div class="input-group">
+                  <span class="input-group-text">&#8377;</span>
+                  <input
+                    type="number"
+                    class="form-control"
+                    id="minPrice"
+                    name="minPrice"
+                    placeholder="<%= priceBounds.min %>"
+                    min="0"
+                    value="<%= currentFilters.minPrice %>"
+                  >
+                </div>
+              </div>
+              <div class="col-6">
+                <label for="maxPrice" class="form-label small text-muted">Maximum (&#8377;)</label>
+                <div class="input-group">
+                  <span class="input-group-text">&#8377;</span>
+                  <input
+                    type="number"
+                    class="form-control"
+                    id="maxPrice"
+                    name="maxPrice"
+                    placeholder="<%= priceBounds.max %>"
+                    min="0"
+                    value="<%= currentFilters.maxPrice %>"
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr>
+
+          <!-- Category Filter in Modal -->
+          <div class="mb-3">
+            <label for="modalCategory" class="form-label fw-bold">Category</label>
+            <select class="form-select" id="modalCategory" name="category">
+              <option value="" <%= !currentFilters.category ? 'selected' : '' %>>All Categories</option>
+              <% const categoriesList = ["Trending", "Rooms", "Iconic Cities", "Mountains", "Castles", "Amazing Pools", "Camping", "Farms", "Arctic", "Domes", "Boats"]; %>
+              <% for (let cat of categoriesList) { %>
+                <option value="<%= cat %>" <%= currentFilters.category === cat ? 'selected' : '' %>><%= cat %></option>
+              <% } %>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer d-flex justify-content-between">
+          <a href="/listings" class="btn btn-outline-secondary">Clear all</a>
+          <button type="submit" class="btn btn-danger px-4">Apply Filters</button>
+        </div>
+      </form>
     </div>
+  </div>
+</div>
 
-    <!-- <script>
-      let taxSwitch = document.getElementById("switchCheckDefault")
-      taxSwitch.addEventListener("click",()=>{
-        let taxInfo = document.getElementByClassName("tax-info")
-        for(info of taxInfo){
-         info.style.display = "inline" 
-        }
-      })
-    </script> -->
-    <script>
-  let taxSwitch = document.getElementById("switchCheckDefault");
-  
+<!-- Listings Cards Grid or Empty State -->
+<% if (allListings && allListings.length > 0) { %>
+  <div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">
+    <% for(let listing of allListings){ %>
+      <a href="/listings/<%=listing._id%>" class="listing-link">
+        <div class="card col listing-card">
+          <div class="position-relative">
+            <img class="card-img-top" src="<%= listing.image?.url || (listing.images && listing.images[0]?.url) || 'https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60' %>" alt="Card image cap" style="height:20rem; object-fit: cover;">
+            
+            <!-- Category Badge -->
+            <span class="badge bg-light text-dark position-absolute top-0 start-0 m-2 shadow-sm">
+              <%= listing.category || 'Trending' %>
+            </span>
+
+            <!-- Multiple Images Counter Badge -->
+            <% if (listing.images && listing.images.length > 1) { %>
+              <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
+                <i class="fa-solid fa-images me-1"></i><%= listing.images.length %>
+              </span>
+            <% } %>
+          </div>
+          <div class="card-img-overlay"></div>
+          <div class="card-body">
+            <p class="card-text">
+              <b><%=listing.title%></b>
+              <br>
+              <span class="text-muted small"><i class="fa-solid fa-location-dot me-1"></i><%= listing.location %>, <%= listing.country %></span>
+              <br>
+              &#x20B9; <%= (Number(listing.price) || 0).toLocaleString("en-IN") %> / night
+              <i class="tax-info text-muted">&nbsp;&nbsp;+18% GST</i>
+            </p>
+          </div>
+        </div>
+      </a>
+    <% } %>
+  </div>
+<% } else { %>
+  <!-- Empty State When No Listings Match Search / Filters -->
+  <div class="col-12 text-center my-5 py-5 border rounded bg-light">
+    <div class="mb-3">
+      <i class="fa-solid fa-magnifying-glass-location fa-3x text-muted"></i>
+    </div>
+    <h4>No stays found</h4>
+    <p class="text-muted">We couldn't find any listings matching your search or filters.</p>
+    <div class="mt-3">
+      <a href="/listings" class="btn btn-dark">Reset All Filters</a>
+    </div>
+  </div>
+<% } %>
+
+<script>
+  // Taxes Switch Handler
+  const taxSwitch = document.getElementById("switchCheckDefault");
   taxSwitch.addEventListener("change", () => {
-    let taxInfo = document.getElementsByClassName("tax-info"); // ✅ correct method
-
+    const taxInfo = document.getElementsByClassName("tax-info");
     for (let info of taxInfo) {
-      if (taxSwitch.checked) {
-        info.style.display = "inline";  // show when checked
-      } else {
-        info.style.display = "none";    // hide when unchecked
-      }
+      info.style.display = taxSwitch.checked ? "inline" : "none";
     }
   });
+
+  // Price Slider and Input Sync
+  const priceSlider = document.getElementById("priceSlider");
+  const minPriceInput = document.getElementById("minPrice");
+  const maxPriceInput = document.getElementById("maxPrice");
+  const sliderDisplay = document.getElementById("sliderValueDisplay");
+
+  function updateSliderDisplay() {
+    const minVal = minPriceInput.value ? Number(minPriceInput.value).toLocaleString('en-IN') : '<%= Number(priceBounds.min).toLocaleString("en-IN") %>';
+    const maxVal = maxPriceInput.value ? Number(maxPriceInput.value).toLocaleString('en-IN') : '<%= Number(priceBounds.max).toLocaleString("en-IN") %>';
+    sliderDisplay.innerHTML = `&#8377;${minVal} - &#8377;${maxVal}`;
+  }
+
+  if (priceSlider && maxPriceInput) {
+    priceSlider.addEventListener("input", (e) => {
+      maxPriceInput.value = e.target.value;
+      updateSliderDisplay();
+    });
+
+    maxPriceInput.addEventListener("input", (e) => {
+      if (e.target.value) {
+        priceSlider.value = e.target.value;
+      }
+      updateSliderDisplay();
+    });
+
+    if (minPriceInput) {
+      minPriceInput.addEventListener("input", updateSliderDisplay);
+    }
+  }
 </script>

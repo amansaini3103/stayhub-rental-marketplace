@@ -47,6 +47,7 @@
                 <img class="card-img-top show-img" src="https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60" alt="listing_image">
             <% } %>
                <div class="card-body">
+                   <span class="badge bg-danger bg-opacity-75 mb-2"><i class="fa-solid fa-tag me-1"></i><%= listing.category || 'Trending' %></span>
                    <p class="card-text">Owned by <%=listing.owner.username%></p>
                    <p class="card-text"><%=listing.description%></p>
                    <p class="card-text">&#x20B9 <%=listing.price.toLocaleString("en-IN")%></p>
